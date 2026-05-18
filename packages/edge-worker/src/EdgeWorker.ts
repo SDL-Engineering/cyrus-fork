@@ -162,6 +162,10 @@ import {
 } from "./RepositoryRouter.js";
 import { RunnerConfigBuilder } from "./RunnerConfigBuilder.js";
 import { RunnerSelectionService } from "./RunnerSelectionService.js";
+import {
+	SessionConcurrencyLimiter,
+	SessionLimitExceededError,
+} from "./SessionConcurrencyLimiter.js";
 import { SharedApplicationServer } from "./SharedApplicationServer.js";
 import { SkillsPluginResolver } from "./SkillsPluginResolver.js";
 import { SlackChatAdapter } from "./SlackChatAdapter.js";
@@ -229,6 +233,11 @@ export class EdgeWorker extends EventEmitter {
 	// Extracted service modules
 	private attachmentService: AttachmentService;
 	private runnerSelectionService: RunnerSelectionService;
+	/**
+	 * Optional concurrency limiter on agent session dispatch.
+	 * Enabled when MAX_CONCURRENT_SESSIONS env var > 0; null otherwise (unlimited, prior behavior).
+	 */
+	private sessionConcurrencyLimiter: SessionConcurrencyLimiter | null = null;
 	private toolPermissionResolver: ToolPermissionResolver;
 	private mcpConfigService: McpConfigService;
 	private runnerConfigBuilder: RunnerConfigBuilder;
@@ -294,6 +303,29 @@ export class EdgeWorker extends EventEmitter {
 		this.persistenceManager = new PersistenceManager(
 			join(this.cyrusHome, "state"),
 		);
+
+		// Optional concurrency limit on agent session dispatch.
+		// MAX_CONCURRENT_SESSIONS > 0 enables; MAX_QUEUE_SIZE bounds the in-memory FIFO.
+		// When unset or <= 0, behavior is unchanged (unbounded parallel dispatch).
+		const maxConcurrentRaw = process.env.MAX_CONCURRENT_SESSIONS;
+		const maxConcurrent = maxConcurrentRaw ? parseInt(maxConcurrentRaw, 10) : 0;
+		if (Number.isFinite(maxConcurrent) && maxConcurrent > 0) {
+			const maxQueueSize = process.env.MAX_QUEUE_SIZE
+				? Math.max(0, parseInt(process.env.MAX_QUEUE_SIZE, 10) || 25)
+				: 25;
+			this.sessionConcurrencyLimiter = new SessionConcurrencyLimiter({
+				maxConcurrent,
+				maxQueueSize,
+				logger: {
+					info: (msg) => this.logger.info(msg),
+					warn: (msg) => this.logger.warn(msg),
+					debug: (msg) => this.logger.debug(msg),
+				},
+			});
+			this.logger.info(
+				`[ConcurrencyLimit] Enabled: max ${maxConcurrent} concurrent agent sessions, queue cap ${maxQueueSize}`,
+			);
+		}
 
 		// Mirror Claude SDK session transcripts to the hosted control plane
 		// when CYRUS_APP_URL (destination), CYRUS_API_KEY (proof of team
@@ -3240,6 +3272,8 @@ ${taskSection}`;
 			);
 			this.agentSessionManager.requestSessionStop(session.id);
 			session.agentRunner?.stop();
+			// Release the concurrency slot — the session won't reach a "result" message.
+			this.sessionConcurrencyLimiter?.release(session.id);
 		}
 
 		// Post a response activity to each stopped session's Linear thread,
@@ -3306,6 +3340,7 @@ ${taskSection}`;
 					for (const session of sessions) {
 						this.agentSessionManager.requestSessionStop(session.id);
 						session.agentRunner?.stop();
+						this.sessionConcurrencyLimiter?.release(session.id);
 					}
 					return;
 				}
@@ -4413,20 +4448,54 @@ ${taskSection}`;
 				`Initial prompt built successfully - components: ${assembly.metadata.components.join(", ")}, type: ${assembly.metadata.promptType}, length: ${assembly.userPrompt.length} characters`,
 			);
 
+			// Acquire a concurrency slot before kicking off the expensive Claude work.
+			// If the limit is reached, this either queues (resolving when a slot frees)
+			// or — if the queue is also at capacity — throws SessionLimitExceededError.
+			// We do this AFTER session setup so cheap routing/validation isn't queued.
+			if (this.sessionConcurrencyLimiter) {
+				try {
+					await this.sessionConcurrencyLimiter.acquire(sessionId);
+				} catch (error) {
+					if (error instanceof SessionLimitExceededError) {
+						const status = this.sessionConcurrencyLimiter.status();
+						log.warn(
+							`Dropping session ${sessionId}: ${error.message} (active=${status.active}, queued=${status.queued})`,
+						);
+						await this.agentSessionManager.createResponseActivity(
+							sessionId,
+							`⏳ Cyrus is at capacity (${status.active} sessions active, ${status.queued} queued — limit reached). Please reassign or re-mention me in a few minutes.`,
+						);
+						return;
+					}
+					throw error;
+				}
+			}
+
 			// Start session - use streaming mode if supported for ability to add messages later
-			if (runner.supportsStreamingInput && runner.startStreaming) {
-				log.debug(`Starting streaming session`);
-				const sessionInfo = await runner.startStreaming(assembly.userPrompt);
-				log.debug(`Streaming session started: ${sessionInfo.sessionId}`);
-			} else {
-				log.debug(`Starting non-streaming session`);
-				const sessionInfo = await runner.start(assembly.userPrompt);
-				log.debug(`Non-streaming session started: ${sessionInfo.sessionId}`);
+			try {
+				if (runner.supportsStreamingInput && runner.startStreaming) {
+					log.debug(`Starting streaming session`);
+					const sessionInfo = await runner.startStreaming(assembly.userPrompt);
+					log.debug(`Streaming session started: ${sessionInfo.sessionId}`);
+				} else {
+					log.debug(`Starting non-streaming session`);
+					const sessionInfo = await runner.start(assembly.userPrompt);
+					log.debug(`Non-streaming session started: ${sessionInfo.sessionId}`);
+				}
+			} catch (startError) {
+				// Releasing immediately on a start failure prevents slot leaks if the runner
+				// never gets to emit a "result" message.
+				this.sessionConcurrencyLimiter?.release(sessionId);
+				throw startError;
 			}
 			// Note: AgentSessionManager will be initialized automatically when the first system message
-			// is received via handleClaudeMessage() callback
+			// is received via handleClaudeMessage() callback.
+			// The concurrency slot is released when handleClaudeMessage observes message.type === "result"
+			// (normal completion) OR when handleStopSignal / cleanupSessionsForIssue removes the session.
 		} catch (error) {
 			log.error(`Error in prompt building/starting:`, error);
+			// Defensive release: if we somehow held the slot when this catch fires, free it.
+			this.sessionConcurrencyLimiter?.release(sessionId);
 			throw error;
 		}
 	}
@@ -4497,6 +4566,8 @@ ${taskSection}`;
 						: `Stopped session ${agentSessionId} (interrupt not supported)`,
 				);
 			}
+			// Session won't reach "result" — release the slot now.
+			this.sessionConcurrencyLimiter?.release(agentSessionId);
 			this.lastStopTimeBySession.delete(agentSessionId);
 			await this.agentSessionManager.createResponseActivity(
 				agentSessionId,
@@ -5008,6 +5079,7 @@ ${taskSection}`;
 			this.logger.info(`Stopping agent runner for issue ${issue.identifier}`);
 			this.agentSessionManager.requestSessionStop(session.id);
 			session.agentRunner?.stop();
+			this.sessionConcurrencyLimiter?.release(session.id);
 		}
 
 		// Post ONE farewell comment on the issue (not in any thread) if there were active sessions
@@ -5034,7 +5106,15 @@ ${taskSection}`;
 		message: SDKMessage,
 		_repositoryId: string,
 	): Promise<void> {
-		await this.agentSessionManager.handleClaudeMessage(sessionId, message);
+		try {
+			await this.agentSessionManager.handleClaudeMessage(sessionId, message);
+		} finally {
+			// Release the concurrency slot on normal completion. Idempotent — safe if
+			// called multiple times or for a session that never acquired (limiter disabled).
+			if (message.type === "result") {
+				this.sessionConcurrencyLimiter?.release(sessionId);
+			}
+		}
 	}
 
 	/**
