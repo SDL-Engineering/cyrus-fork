@@ -39,11 +39,13 @@ describe("Prompt Assembly - Metadata Tracking", () => {
 
 Downloaded 1 new attachment.
 
-### New Attachments
+### New Attachments (REQUIRED READING)
+You MUST use the Read tool to view EVERY file listed below before continuing.
+
 1. file.txt - Original URL: https://linear.app/attachments/file.txt
    Local path: /path/to/attachments/file.txt
 
-You can use the Read tool to view these files.
+Read every file above before continuing.
 `)
 			.build();
 

@@ -420,24 +420,28 @@ export class AttachmentService {
 
 		// List new images
 		if (Object.keys(newImageMap).length > 0) {
-			manifest += "### New Images\n";
+			manifest += "### New Images (REQUIRED READING)\n";
+			manifest +=
+				"You MUST use the Read tool to view EVERY image listed below before continuing. These screenshots are part of the request — do not rely on filenames or surrounding text alone. Read each one and incorporate what it shows into your work.\n\n";
 			Object.entries(newImageMap).forEach(([url, localPath], index) => {
 				const filename = basename(localPath);
 				manifest += `${index + 1}. ${filename} - Original URL: ${url}\n`;
 				manifest += `   Local path: ${localPath}\n\n`;
 			});
-			manifest += "You can use the Read tool to view these images.\n\n";
+			manifest += "Read every image above before continuing.\n\n";
 		}
 
 		// List new other attachments
 		if (Object.keys(newAttachmentMap).length > 0) {
-			manifest += "### New Attachments\n";
+			manifest += "### New Attachments (REQUIRED READING)\n";
+			manifest +=
+				"You MUST use the Read tool to view EVERY file listed below before continuing.\n\n";
 			Object.entries(newAttachmentMap).forEach(([url, localPath], index) => {
 				const filename = basename(localPath);
 				manifest += `${index + 1}. ${filename} - Original URL: ${url}\n`;
 				manifest += `   Local path: ${localPath}\n\n`;
 			});
-			manifest += "You can use the Read tool to view these files.\n\n";
+			manifest += "Read every file above before continuing.\n\n";
 		}
 
 		return manifest;
@@ -507,24 +511,28 @@ export class AttachmentService {
 
 		// List images first
 		if (Object.keys(imageMap).length > 0) {
-			manifest += "### Images\n";
+			manifest += "### Images (REQUIRED READING)\n";
+			manifest +=
+				"Before you begin working, you MUST use the Read tool to view EVERY image listed below. These screenshots are part of the issue requirements — do not rely on filenames or surrounding text alone. Read each one and incorporate what it shows into your work.\n\n";
 			Object.entries(imageMap).forEach(([url, localPath], index) => {
 				const filename = basename(localPath);
 				manifest += `${index + 1}. ${filename} - Original URL: ${url}\n`;
 				manifest += `   Local path: ${localPath}\n\n`;
 			});
-			manifest += "You can use the Read tool to view these images.\n\n";
+			manifest += "Read every image above before starting.\n\n";
 		}
 
 		// List other attachments
 		if (Object.keys(attachmentMap).length > 0) {
-			manifest += "### Other Attachments\n";
+			manifest += "### Other Attachments (REQUIRED READING)\n";
+			manifest +=
+				"You MUST use the Read tool to view EVERY file listed below before beginning work.\n\n";
 			Object.entries(attachmentMap).forEach(([url, localPath], index) => {
 				const filename = basename(localPath);
 				manifest += `${index + 1}. ${filename} - Original URL: ${url}\n`;
 				manifest += `   Local path: ${localPath}\n\n`;
 			});
-			manifest += "You can use the Read tool to view these files.\n\n";
+			manifest += "Read every file above before starting.\n\n";
 		}
 
 		return manifest;

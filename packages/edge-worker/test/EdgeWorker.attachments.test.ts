@@ -329,10 +329,17 @@ describe("EdgeWorker - Native Attachments", () => {
 
 			expect(manifest).toContain("## New Attachments from Comment");
 			expect(manifest).toContain("Downloaded 2 new attachments");
-			expect(manifest).toContain("### New Images");
+			expect(manifest).toContain("### New Images (REQUIRED READING)");
 			expect(manifest).toContain("image_1.png");
-			expect(manifest).toContain("### New Attachments");
+			expect(manifest).toContain("### New Attachments (REQUIRED READING)");
 			expect(manifest).toContain("attachment_1.pdf");
+			// Mandatory read directives must be present for both images and files
+			expect(manifest).toContain(
+				"You MUST use the Read tool to view EVERY image listed below",
+			);
+			expect(manifest).toContain(
+				"You MUST use the Read tool to view EVERY file listed below",
+			);
 		});
 
 		it("should return empty string when no new attachments", () => {
@@ -426,10 +433,17 @@ describe("EdgeWorker - Native Attachments", () => {
 			// Should include all sections
 			expect(manifest).toContain("### Linear Issue Links");
 			expect(manifest).toContain("Related Sentry Issue");
-			expect(manifest).toContain("### Images");
+			expect(manifest).toContain("### Images (REQUIRED READING)");
 			expect(manifest).toContain("image_1.png");
-			expect(manifest).toContain("### Other Attachments");
+			expect(manifest).toContain("### Other Attachments (REQUIRED READING)");
 			expect(manifest).toContain("attachment_1.pdf");
+			// Mandatory read directives must be present for both images and files
+			expect(manifest).toContain(
+				"Before you begin working, you MUST use the Read tool to view EVERY image listed below",
+			);
+			expect(manifest).toContain(
+				"You MUST use the Read tool to view EVERY file listed below",
+			);
 		});
 	});
 });

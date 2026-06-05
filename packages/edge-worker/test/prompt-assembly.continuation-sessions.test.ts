@@ -42,11 +42,13 @@ Please fix the bug
 
 Downloaded 1 new attachment.
 
-### New Attachments
+### New Attachments (REQUIRED READING)
+You MUST use the Read tool to view EVERY file listed below before continuing.
+
 1. attachment_0001.txt - Original URL: https://linear.app/attachments/error-log.txt
    Local path: /path/to/attachments/attachment_0001.txt
 
-You can use the Read tool to view these files.
+Read every file above before continuing.
 `)
 			.expectUserPrompt(`<new_comment>
   <author>Bob Jones</author>
@@ -61,11 +63,13 @@ Here's more context
 
 Downloaded 1 new attachment.
 
-### New Attachments
+### New Attachments (REQUIRED READING)
+You MUST use the Read tool to view EVERY file listed below before continuing.
+
 1. attachment_0001.txt - Original URL: https://linear.app/attachments/error-log.txt
    Local path: /path/to/attachments/attachment_0001.txt
 
-You can use the Read tool to view these files.
+Read every file above before continuing.
 `)
 			.expectSystemPrompt(undefined)
 			.expectComponents("user-comment", "attachment-manifest")

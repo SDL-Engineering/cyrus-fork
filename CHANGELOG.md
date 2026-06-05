@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 - **Shared auto-memory across Slack chat sessions** — Slack-triggered chat sessions now share a persistent Claude auto-memory directory at `<cyrusHome>/slack-memory/`, so memory built up in one Slack thread carries over to every other Slack thread. ([CYPACK-1190](https://linear.app/ceedar/issue/CYPACK-1190), [#1199](https://github.com/cyrusagents/cyrus/pull/1199))
 
 ### Fixed
+- **Cyrus now reliably reads screenshots and files attached to a Linear issue** — When an issue (or a comment to Cyrus) includes images or other attachments, Cyrus is now required to open and look at every one before starting work, instead of being told it could optionally view them. Previously the agent often skipped attached screenshots, leading to work that ignored what the images showed.
 - **Slack chat sessions can now read and edit their shared auto-memory** — The shared auto-memory directory (`<cyrusHome>/slack-memory/`) is now included in `allowedDirectories` for chat sessions. Previously, sessions could create new memory files via shell redirects, but `Read`/`Edit`/`Glob` against existing memory files (including `MEMORY.md`) were denied by the home-directory restriction rules, leaving the auto-memory feature half-working. ([CYPACK-1197](https://linear.app/ceedar/issue/CYPACK-1197), [#1206](https://github.com/cyrusagents/cyrus/pull/1206))
 
 ### Changed

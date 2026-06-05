@@ -32,11 +32,13 @@ describe("Prompt Assembly - Streaming Sessions", () => {
 
 Downloaded 1 new attachment.
 
-### New Images
+### New Images (REQUIRED READING)
+You MUST use the Read tool to view EVERY image listed below before continuing. These screenshots are part of the request — do not rely on filenames or surrounding text alone. Read each one and incorporate what it shows into your work.
+
 1. image_0001.png - Original URL: https://linear.app/attachments/abc123.png
    Local path: /path/to/attachments/image_0001.png
 
-You can use the Read tool to view these images.
+Read every image above before continuing.
 `)
 			.expectUserPrompt(`Review the attached file
 
@@ -45,11 +47,13 @@ You can use the Read tool to view these images.
 
 Downloaded 1 new attachment.
 
-### New Images
+### New Images (REQUIRED READING)
+You MUST use the Read tool to view EVERY image listed below before continuing. These screenshots are part of the request — do not rely on filenames or surrounding text alone. Read each one and incorporate what it shows into your work.
+
 1. image_0001.png - Original URL: https://linear.app/attachments/abc123.png
    Local path: /path/to/attachments/image_0001.png
 
-You can use the Read tool to view these images.
+Read every image above before continuing.
 `)
 			.expectSystemPrompt(undefined)
 			.expectComponents("user-comment", "attachment-manifest")
